@@ -1,0 +1,6 @@
+*.apk
+*.love
+*.keystore
+build/
+settings.lua
+save.lua
