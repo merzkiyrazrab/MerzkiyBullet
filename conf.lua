@@ -3,7 +3,7 @@ function love.conf(t)
     t.version = "11.5"
     t.console = false
 
-    t.window.title = "Merzkiy Bullet"
+    t.window.title = "Merzkiy Bullet  •  merzkiyrazrab"
     -- Ландшафт: 960x540 (16:9), масштабируется под экран.
     t.window.width = 960
     t.window.height = 540

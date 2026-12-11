@@ -1,11 +1,13 @@
 -- main.lua — GREY CITY: прототип в стиле Darkworld / STALKER
 -- Город после конца света: мутанты, лут, радиация, торговец.
+-- Разработчик: merzkiyrazrab (https://github.com/merzkiyrazrab/MerzkiyBullet)
 local World = require("world")
 local Actors = require("actors")
 local UI = require("ui")
 local U = require("util")
 local Assets = require("assets")
 local Config = require("config")
+local Lang = require("lang")
 local Sound = require("sound")
 local Update = require("update")
 
@@ -100,17 +102,17 @@ local function pickCrate(c)
     local r = math.random()
     if r < 0.40 then
         p.ammo = math.min(99, p.ammo + 6)
-        toast("+6 AMMO")
+        toast(Lang.t("toast_ammo", 6))
     elseif r < 0.60 then
         p.meds = math.min(9, p.meds + 1)
-        toast("+1 MEDKIT")
+        toast(Lang.t("toast_medkit", 1))
     elseif r < 0.95 then
         local s = math.random(6, 14)
         p.scrap = p.scrap + s
-        toast("+" .. s .. " SCRAP")
+        toast(Lang.t("toast_scrap", s))
     else
         p.scrap = p.scrap + 40
-        toast("ARTIFACT +40 SCRAP")
+        toast(Lang.t("toast_artifact", 40))
     end
     Sound.play("pickup")
 end
@@ -138,11 +140,11 @@ end
 
 local function healAction()
     local p = G.player
-    if p.meds <= 0 then toast("NO MEDKITS") return end
-    if p.hp >= p.maxhp then toast("HP IS FULL") return end
+    if p.meds <= 0 then toast(Lang.t("toast_no_medkits")) return end
+    if p.hp >= p.maxhp then toast(Lang.t("toast_hp_full")) return end
     p.meds = p.meds - 1
     p.hp = math.min(p.maxhp, p.hp + 35)
-    toast("+35 HP")
+    toast(Lang.t("toast_heal", 35))
     Sound.play("heal")
 end
 
@@ -151,7 +153,7 @@ local function useAction()
     if U.dist(p.x, p.y, G.trader.x, G.trader.y) < 80 then
         G.mode = "shop"
     else
-        toast("NOTHING HERE")
+        toast(Lang.t("toast_nothing"))
     end
 end
 
@@ -162,16 +164,16 @@ local function shopBuy(act)
         return
     end
     if act == "ammo" then
-        if p.scrap < 15 then toast("NOT ENOUGH SCRAP") return end
+        if p.scrap < 15 then toast(Lang.t("toast_not_enough")) return end
         p.scrap = p.scrap - 15
         p.ammo = math.min(99, p.ammo + 8)
-        toast("+8 AMMO")
+        toast(Lang.t("toast_ammo", 8))
         Sound.play("buy")
     elseif act == "med" then
-        if p.scrap < 20 then toast("NOT ENOUGH SCRAP") return end
+        if p.scrap < 20 then toast(Lang.t("toast_not_enough")) return end
         p.scrap = p.scrap - 20
         p.meds = math.min(9, p.meds + 1)
-        toast("+1 MEDKIT")
+        toast(Lang.t("toast_medkit", 1))
         Sound.play("buy")
     end
 end
@@ -315,13 +317,20 @@ local function settingsAction(act)
         Sound.play("click")
     elseif act == "reset" then
         Config.reset()
+        Lang.set(Config.S.lang)
         Sound.play("click")
     elseif act == "vol+" or act == "vol-" then
         Config.adjustVolume(act == "vol+" and 0.1 or -0.1)
         Sound.play("click")
     else
-        local on = Config.toggle(act)
-        Sound.play(on and "pickup" or "click", nil, 0.6)
+        local code = act:match("^lang:(%a%a)$")
+        if code then
+            if Config.setLang(code) then Lang.set(code) end
+            Sound.play("click")
+        else
+            local on = Config.toggle(act)
+            Sound.play(on and "pickup" or "click", nil, 0.6)
+        end
     end
 end
 
@@ -391,6 +400,7 @@ end
 function love.load()
     math.randomseed(os.time())
     Config.load()
+    Lang.set(Config.S.lang)
     Sound.load()
     Assets.load()
     UI.resize(love.graphics.getDimensions())
@@ -446,7 +456,7 @@ function love.update(dt)
 
     if G.fireHeld or love.keyboard.isDown("space") then
         local res = Actors.shoot(p, G.world, G.mutants, G.tracers, G.fx)
-        if res == "empty" then toast("NO AMMO") end
+        if res == "empty" then toast(Lang.t("toast_no_ammo")) end
     end
 
     -- мутанты
@@ -460,7 +470,7 @@ function love.update(dt)
             if math.random() < 0.30 then
                 p.ammo = math.min(99, p.ammo + 2)
             end
-            toast("MUTANT DOWN  +" .. s .. " SCRAP")
+            toast(Lang.t("toast_mutant", s))
         else
             local hit = Actors.updateMutant(m, dt, G.world, p)
             if hit then

@@ -2,7 +2,8 @@
 -- LÖVE-андроид тащит LuaSocket, но без TLS, поэтому встроенная проверка
 -- работает только по http://. Для https остаётся кнопка «открыть страницу»
 -- (браузер телефона откроет её сам). Любая ошибка возвращается состоянием,
--- а не падением.
+-- а не падением. Тексты здесь не хранятся: их подставляет ui.lua через
+-- lang.lua, чтобы диалог был на выбранном языке.
 local Config = require("config")
 
 local Update = {}
@@ -38,11 +39,14 @@ function Update.parse(text)
     return info.version and info or nil
 end
 
+-- Возвращает тело ответа или nil + причину:
+--   "socket" — нет socket.http/ltn12, "connect" — нет связи,
+--   число — HTTP-код ответа.
 local function httpGet(url)
     local ok, socket = pcall(require, "socket.http")
-    if not ok or not socket then return nil, "нет LuaSocket" end
+    if not ok or not socket then return nil, "socket" end
     local ok2, ltn12 = pcall(require, "ltn12")
-    if not ok2 or not ltn12 then return nil, "нет ltn12" end
+    if not ok2 or not ltn12 then return nil, "socket" end
 
     local chunks = {}
     local ok3, res = pcall(function()
@@ -60,57 +64,44 @@ local function httpGet(url)
             end,
         })
     end)
-    if not ok3 then return nil, "нет связи" end
-    if type(res) ~= "number" or res ~= 200 then
-        return nil, "сервер ответил " .. tostring(res)
-    end
+    if not ok3 then return nil, "connect" end
+    if type(res) ~= "number" or res ~= 200 then return nil, res end
     return table.concat(chunks)
 end
 
 -- Возвращает таблицу:
---   state = "checking" | "newer" | "latest" | "offline" | "https" | "error"
---   remote, note, text
+--   state = "checking" | "newer" | "latest" | "offline" | "https" | "page"
+--           | "error"
+--   remote, note — данные сервера;
+--   reason/status — причина ошибки для перевода в ui.lua.
 function Update.check()
     local url = Config.UPDATE_URL
     if type(url) ~= "string" or url == "" then
         if type(Config.UPDATE_PAGE) == "string" and Config.UPDATE_PAGE ~= "" then
-            return {
-                state = "page",
-                text = "Automatic check is not available in this build.\n"
-                    .. "Open the download page to see the latest version.",
-            }
+            return {state = "page"}
         end
-        return {
-            state = "offline",
-            text = "Update check is not set up yet (UPDATE_URL in config.lua is empty).",
-        }
+        return {state = "offline"}
     end
     if url:lower():match("^https://") then
-        return {
-            state = "https",
-            text = "This build cannot check https directly. Open the download page in the browser.",
-        }
+        return {state = "https"}
     end
 
     local body, err = httpGet(url)
     if not body then
-        return {state = "error", text = "Cannot reach the server: " .. tostring(err) .. "."}
+        if type(err) == "number" then
+            return {state = "error", status = err}
+        end
+        return {state = "error", reason = err}
     end
 
     local info = Update.parse(body)
     if not info then
-        return {state = "error", text = "The server sent an unexpected answer."}
+        return {state = "error", reason = "parse"}
     end
 
     local msg = {state = "latest", remote = info.version, note = info.note}
     if Update.compare(info.version, Config.VERSION) > 0 then
         msg.state = "newer"
-        msg.text = "Version " .. info.version .. " is available."
-    else
-        msg.text = "You already have the latest version (" .. Config.VERSION .. ")."
-    end
-    if info.note and info.note ~= "" then
-        msg.text = msg.text .. "\n" .. info.note
     end
     return msg
 end

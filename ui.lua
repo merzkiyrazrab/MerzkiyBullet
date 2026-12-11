@@ -2,6 +2,7 @@
 local U = require("util")
 local Assets = require("assets")
 local Config = require("config")
+local Lang = require("lang")
 
 local UI = {}
 local S = 1
@@ -26,12 +27,23 @@ function UI.getLayout() return L end
 function UI.width() return W end
 function UI.height() return H end
 
+-- Свой шрифт: у встроенного в LÖVE (Bitstream Vera) нет кириллицы,
+-- без него русский интерфейс превратился бы в пустые квадраты.
+-- Нет файла — тихо откатываемся на встроенный, игра не падает.
+local FONT_FILE = "assets/fonts/DejaVuSans.ttf"
+
+local function newFont(size)
+    local ok, font = pcall(love.graphics.newFont, FONT_FILE, size)
+    if ok and font then return font end
+    return love.graphics.newFont(size)
+end
+
 function UI.loadFonts()
-    F.small  = love.graphics.newFont(math.max(10, math.floor(13 * S)))
-    F.normal = love.graphics.newFont(math.max(12, math.floor(17 * S)))
-    F.big    = love.graphics.newFont(math.max(15, math.floor(26 * S)))
-    F.title  = love.graphics.newFont(math.max(26, math.floor(62 * S)))
-    F.sub    = love.graphics.newFont(math.max(12, math.floor(16 * S)))
+    F.small  = newFont(math.max(10, math.floor(13 * S)))
+    F.normal = newFont(math.max(12, math.floor(17 * S)))
+    F.big    = newFont(math.max(15, math.floor(26 * S)))
+    F.title  = newFont(math.max(26, math.floor(62 * S)))
+    F.sub    = newFont(math.max(12, math.floor(16 * S)))
 end
 
 function UI.inCircle(x, y, b)
@@ -57,14 +69,14 @@ function UI.menuLayout(hasSave)
     local bw, bh, gap = MENU_BTN.w * S, MENU_BTN.h * S, MENU_BTN.gap * S
     local x = W - bw - 44 * S
     local items = {
-        {act = "new",      label = "NEW GAME"},
+        {act = "new",      label = Lang.t("menu_new")},
     }
     if hasSave then
-        items[#items + 1] = {act = "continue", label = "CONTINUE"}
+        items[#items + 1] = {act = "continue", label = Lang.t("menu_continue")}
     end
-    items[#items + 1] = {act = "settings", label = "SETTINGS"}
-    items[#items + 1] = {act = "update",   label = "CHECK UPDATES"}
-    items[#items + 1] = {act = "quit",     label = "EXIT"}
+    items[#items + 1] = {act = "settings", label = Lang.t("menu_settings")}
+    items[#items + 1] = {act = "update",   label = Lang.t("menu_update")}
+    items[#items + 1] = {act = "quit",     label = Lang.t("menu_exit")}
 
     local total = #items * bh + (#items - 1) * gap
     local y = (H - total) / 2 + 6 * S
@@ -138,7 +150,7 @@ function UI.drawMenu(g, t)
 
     love.graphics.setFont(F.sub)
     love.graphics.setColor(0.66, 0.63, 0.57, 0.95)
-    love.graphics.printf("post-apocalyptic city  •  survival",
+    love.graphics.printf(Lang.t("menu_tagline"),
         lx + 2 * S, H * 0.20 + F.title:getHeight() * 1.95, lw, "left")
 
     -- тонкая линия-акцент под названием
@@ -152,9 +164,10 @@ function UI.drawMenu(g, t)
 
     love.graphics.setFont(F.small)
     love.graphics.setColor(0.55, 0.55, 0.52, 0.8)
-    love.graphics.printf("v" .. Config.VERSION .. "  •  build " .. Config.BUILD
-        .. "  •  LÖVE 11.5", 18 * S, H - 30 * S, W * 0.5, "left")
-    love.graphics.printf("auto-aim  •  loot  •  mutants",
+    love.graphics.printf(
+        Lang.t("menu_version", Config.VERSION, Config.BUILD, Config.AUTHOR),
+        18 * S, H - 30 * S, W * 0.62, "left")
+    love.graphics.printf(Lang.t("menu_footer"),
         18 * S, H - 30 * S, W - 36 * S, "right")
 end
 
@@ -165,6 +178,20 @@ local function volButtons(row)
         w = bh, h = bh, act = "vol+"}
     local minus = {x = plus.x - bh - 8 * S, y = plus.y, w = bh, h = bh, act = "vol-"}
     return minus, plus
+end
+
+-- Три сегмента EN | RU | DE справа в строке языка.
+local function langButtons(row)
+    local bw, gap = 58 * S, 6 * S
+    local bh = row.h - 8 * S
+    local total = #Lang.LIST * bw + (#Lang.LIST - 1) * gap
+    local x = row.x + row.w - total - 12 * S
+    local list = {}
+    for i, code in ipairs(Lang.LIST) do
+        list[i] = {x = x + (i - 1) * (bw + gap), y = row.y + 4 * S,
+            w = bw, h = bh, code = code, act = "lang:" .. code}
+    end
+    return list
 end
 
 function UI.settingsLayout()
@@ -183,13 +210,14 @@ function UI.settingsLayout()
     end
     for _, r in ipairs(rows) do
         r.minus, r.plus = volButtons(r)
+        if r.key == "lang" then r.langBtns = langButtons(r) end
     end
 
     local bw = (rw - 14 * S) / 2
     local by = py + ph - 54 * S
     local buttons = {
-        {x = rx, y = by, w = bw, h = 40 * S, act = "reset", label = "RESET"},
-        {x = rx + bw + 14 * S, y = by, w = bw, h = 40 * S, act = "back", label = "BACK"},
+        {x = rx, y = by, w = bw, h = 40 * S, act = "reset", label = Lang.t("btn_reset")},
+        {x = rx + bw + 14 * S, y = by, w = bw, h = 40 * S, act = "back", label = Lang.t("btn_back")},
     }
     return {x = px, y = py, w = pw, h = ph, rows = rows, buttons = buttons}
 end
@@ -200,6 +228,10 @@ function UI.settingsPress(x, y)
         if r.key == "volume" then
             if inRect(x, y, r.minus) then return "vol-" end
             if inRect(x, y, r.plus) then return "vol+" end
+        elseif r.key == "lang" and r.langBtns then
+            for _, b in ipairs(r.langBtns) do
+                if inRect(x, y, b) then return b.act end
+            end
         elseif inRect(x, y, r) then
             return r.key
         end
@@ -236,15 +268,17 @@ function UI.drawSettings(t)
 
     love.graphics.setFont(F.big)
     love.graphics.setColor(0.94, 0.84, 0.52)
-    love.graphics.printf("SETTINGS", lay.x, lay.y + 16 * S, lay.w, "center")
+    love.graphics.printf(Lang.t("settings_title"), lay.x, lay.y + 16 * S, lay.w, "center")
     love.graphics.setFont(F.small)
     love.graphics.setColor(0.60, 0.58, 0.54, 0.9)
-    love.graphics.printf("settings are saved automatically",
+    love.graphics.printf(Lang.t("settings_saved"),
         lay.x, lay.y + 50 * S, lay.w, "center")
 
     local labels = {
-        sound = "SOUND", volume = "VOLUME", graphics = "GRAPHICS",
-        effects = "EFFECTS", lighting = "LIGHTING", shake = "SCREEN SHAKE",
+        sound = Lang.t("set_sound"), volume = Lang.t("set_volume"),
+        graphics = Lang.t("set_graphics"), effects = Lang.t("set_effects"),
+        lighting = Lang.t("set_lighting"), shake = Lang.t("set_shake"),
+        lang = Lang.t("set_language"),
     }
 
     for _, r in ipairs(lay.rows) do
@@ -286,13 +320,32 @@ function UI.drawSettings(t)
                 love.graphics.setColor(0.72, 0.60, 0.30, 0.95)
                 love.graphics.rectangle("fill", bx, by, barW * v, 6 * S, 3 * S, 3 * S)
             end
+        elseif r.key == "lang" then
+            for _, b in ipairs(r.langBtns or {}) do
+                local active = (b.code == Config.S.lang)
+                if active then
+                    love.graphics.setColor(0.85, 0.62, 0.26, 0.95)
+                else
+                    love.graphics.setColor(1, 1, 1, 0.10)
+                end
+                love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, 5 * S, 5 * S)
+                love.graphics.setColor(active and 1 or 0.62, active and 0.94 or 0.62,
+                    active and 0.82 or 0.62, 0.95)
+                love.graphics.setLineWidth(1)
+                love.graphics.rectangle("line", b.x, b.y, b.w, b.h, 5 * S, 5 * S)
+                love.graphics.setFont(F.small)
+                love.graphics.setColor(active and 0.10 or 0.88,
+                    active and 0.09 or 0.88, active and 0.08 or 0.86, 0.96)
+                love.graphics.printf(Lang.SHORT[b.code] or b.code:upper(),
+                    b.x, b.y + b.h / 2 - F.small:getHeight() / 2, b.w, "center")
+            end
         else
             local on = Config.S[r.key] and true or false
             drawToggle(r.x + r.w - 68 * S, r.y + r.h / 2 - 12 * S, on)
             if r.key == "graphics" then
                 love.graphics.setFont(F.small)
                 love.graphics.setColor(0.62, 0.60, 0.56, 0.9)
-                love.graphics.printf(on and "HIGH" or "LOW",
+                love.graphics.printf(on and Lang.t("set_high") or Lang.t("set_low"),
                     r.x + r.w - 180 * S, r.y + r.h / 2 - F.small:getHeight() / 2,
                     100 * S, "right")
             end
@@ -310,10 +363,10 @@ function UI.pauseLayout()
     local bw, bh, gap = 300 * S, 44 * S, 10 * S
     local x = (W - bw) / 2
     local items = {
-        {act = "resume",   label = "RESUME"},
-        {act = "settings", label = "SETTINGS"},
-        {act = "menu",     label = "MAIN MENU"},
-        {act = "quit",     label = "EXIT GAME"},
+        {act = "resume",   label = Lang.t("pause_resume")},
+        {act = "settings", label = Lang.t("pause_settings")},
+        {act = "menu",     label = Lang.t("pause_menu")},
+        {act = "quit",     label = Lang.t("pause_quit")},
     }
     local total = #items * bh + (#items - 1) * gap
     local y = (H - total) / 2 + 24 * S
@@ -338,7 +391,7 @@ function UI.drawPause(g)
 
     love.graphics.setFont(F.big)
     love.graphics.setColor(0.90, 0.82, 0.60)
-    love.graphics.printf("PAUSED", 0, H / 2 - 130 * S, W, "center")
+    love.graphics.printf(Lang.t("pause_title"), 0, H / 2 - 130 * S, W, "center")
 
     for _, b in ipairs(UI.pauseLayout()) do
         local accent = {0.85, 0.62, 0.26}
@@ -365,12 +418,12 @@ function UI.updateButtons(g)
     local st = g.update and g.update.state or "checking"
     local list = {}
     if st ~= "checking" then
-        list[#list + 1] = {act = "retry", label = "RETRY"}
+        list[#list + 1] = {act = "retry", label = Lang.t("btn_retry")}
     end
     if Config.UPDATE_PAGE and Config.UPDATE_PAGE ~= "" then
-        list[#list + 1] = {act = "page", label = "OPEN PAGE"}
+        list[#list + 1] = {act = "page", label = Lang.t("btn_page")}
     end
-    list[#list + 1] = {act = "close", label = "CLOSE"}
+    list[#list + 1] = {act = "close", label = Lang.t("btn_close")}
 
     local total = #list * lay.bw + (#list - 1) * lay.gap
     local x = lay.x + (lay.w - total) / 2
@@ -390,6 +443,15 @@ function UI.updatePress(x, y, g)
     return nil
 end
 
+-- Причина ошибки проверки -> строка на выбранном языке.
+local function updateError(st)
+    if st.status then return Lang.t("upd_err_status", tostring(st.status)) end
+    if st.reason == "socket" then return Lang.t("upd_err_socket") end
+    if st.reason == "connect" then return Lang.t("upd_err_connect") end
+    if st.reason == "parse" then return Lang.t("upd_err_parse") end
+    return tostring(st.reason or "?")
+end
+
 function UI.drawUpdate(g, t)
     love.graphics.setColor(0, 0, 0, 0.72)
     love.graphics.rectangle("fill", 0, 0, W, H)
@@ -403,29 +465,32 @@ function UI.drawUpdate(g, t)
 
     love.graphics.setFont(F.big)
     love.graphics.setColor(0.82, 0.88, 0.95)
-    love.graphics.printf("UPDATES", lay.x, lay.y + 16 * S, lay.w, "center")
+    love.graphics.printf(Lang.t("upd_title"), lay.x, lay.y + 16 * S, lay.w, "center")
 
     love.graphics.setFont(F.small)
     love.graphics.setColor(0.62, 0.62, 0.60, 0.9)
-    love.graphics.printf("installed: v" .. Config.VERSION .. "  (build " .. Config.BUILD .. ")",
+    love.graphics.printf(Lang.t("upd_installed", Config.VERSION, Config.BUILD),
         lay.x, lay.y + 52 * S, lay.w, "center")
 
     local st = g.update or {state = "checking"}
     local text, col
     local dots = string.rep(".", math.floor(t * 2) % 4)
     if st.state == "checking" then
-        text, col = "CHECKING CONNECTION" .. dots, {0.85, 0.82, 0.70}
+        text, col = Lang.t("upd_checking") .. dots, {0.85, 0.82, 0.70}
     elseif st.state == "newer" then
-        text, col = st.text or ("Version " .. tostring(st.remote) .. " is available."),
-            {0.55, 0.90, 0.55}
+        text, col = Lang.t("upd_newer", tostring(st.remote)), {0.55, 0.90, 0.55}
     elseif st.state == "latest" then
-        text, col = st.text or "You have the latest version.", {0.72, 0.90, 0.72}
+        text, col = Lang.t("upd_latest"), {0.72, 0.90, 0.72}
     elseif st.state == "page" then
-        text, col = st.text or "Open the download page to check for updates.",
-            {0.85, 0.82, 0.70}
+        text, col = Lang.t("upd_page"), {0.85, 0.82, 0.70}
+    elseif st.state == "https" then
+        text, col = Lang.t("upd_https"), {0.85, 0.82, 0.70}
+    elseif st.state == "offline" then
+        text, col = Lang.t("upd_offline"), {0.85, 0.82, 0.70}
     else
-        text, col = st.text or "Update check failed.", {0.90, 0.62, 0.55}
+        text, col = Lang.t("upd_error", updateError(st)), {0.90, 0.62, 0.55}
     end
+    if st.note and st.note ~= "" then text = text .. "\n" .. st.note end
 
     love.graphics.setFont(F.normal)
     love.graphics.setColor(col[1], col[2], col[3], 0.96)
@@ -434,7 +499,7 @@ function UI.drawUpdate(g, t)
 
     love.graphics.setFont(F.small)
     love.graphics.setColor(0.58, 0.58, 0.56, 0.85)
-    love.graphics.printf("download page opens in the phone browser",
+    love.graphics.printf(Lang.t("upd_browser_hint"),
         lay.x, lay.y + 150 * S, lay.w, "center")
 
     for _, b in ipairs(UI.updateButtons(g)) do
@@ -485,18 +550,18 @@ function UI.drawHUD(g)
         Assets.drawIcon(icons.ammo, pad + 20 * S, y1 + 6 * S, 20 * S)
         love.graphics.print(string.format("x%d", p.ammo), pad + 36 * S, y1)
     else
-        love.graphics.print(string.format("AMMO %d", p.ammo), pad + 12 * S, y1)
+        love.graphics.print(Lang.t("hud_ammo", p.ammo), pad + 12 * S, y1)
     end
     if icons and icons.medkit then
         Assets.drawIcon(icons.medkit, pad + 128 * S, y1 + 6 * S, 20 * S)
         love.graphics.print(string.format("x%d", p.meds), pad + 144 * S, y1)
     else
-        love.graphics.print(string.format("MED %d", p.meds), pad + 128 * S, y1)
+        love.graphics.print(Lang.t("hud_med", p.meds), pad + 128 * S, y1)
     end
     love.graphics.setColor(0.85, 0.80, 0.55)
-    love.graphics.print(string.format("SCRAP %d", p.scrap), pad + 12 * S, pad + 58 * S)
+    love.graphics.print(Lang.t("hud_scrap", p.scrap), pad + 12 * S, pad + 58 * S)
     love.graphics.setColor(0.85, 0.55, 0.50)
-    love.graphics.print(string.format("KILLS %d", p.kills), pad + 128 * S, pad + 58 * S)
+    love.graphics.print(Lang.t("hud_kills", p.kills), pad + 128 * S, pad + 58 * S)
 end
 
 function UI.drawMap(g)
@@ -527,7 +592,7 @@ function UI.drawMap(g)
 
     love.graphics.setFont(F.small)
     love.graphics.setColor(0.90, 0.90, 0.88, 0.9)
-    love.graphics.printf("SECTOR 7  " .. U.formatTime(g.clock),
+    love.graphics.printf(Lang.t("hud_sector", U.formatTime(g.clock)),
         x - 60 * S, y + sz + 5 * S, sz + 60 * S, "right")
 end
 
@@ -565,7 +630,7 @@ function UI.drawControls(g)
             sh:getWidth() / 2, sh:getHeight() / 2)
         love.graphics.setColor(1, 1, 1)
     else
-        button(L.fire, "FIRE", {0.55, 0.16, 0.14, 0.55}, F.normal)
+        button(L.fire, Lang.t("btn_fire"), {0.55, 0.16, 0.14, 0.55}, F.normal)
     end
 
     -- MED: аптечка с количеством
@@ -582,10 +647,10 @@ function UI.drawControls(g)
             b.r * 2, "center")
         love.graphics.setColor(1, 1, 1)
     else
-        button(L.med, string.format("MED %d", g.player.meds), {0.16, 0.40, 0.22, 0.55})
+        button(L.med, Lang.t("btn_med", g.player.meds), {0.16, 0.40, 0.22, 0.55})
     end
 
-    button(L.use, "USE", {0.20, 0.26, 0.42, 0.55})
+    button(L.use, Lang.t("btn_use"), {0.20, 0.26, 0.42, 0.55})
 
     -- пауза: две полоски в круге сверху по центру (только в игре)
     if g.mode == "play" then
@@ -638,7 +703,7 @@ function UI.drawVignette(g)
         end
         love.graphics.setFont(F.normal)
         love.graphics.setColor(0.55, 1.0, 0.55, 0.9)
-        love.graphics.printf("RADIATION", 0, H * 0.12, W, "center")
+        love.graphics.printf(Lang.t("hud_radiation"), 0, H * 0.12, W, "center")
     end
 end
 
@@ -651,11 +716,11 @@ function UI.shopLayout()
     local bx = x + 24 * S
     local btns = {
         {x = bx, y = y + 112 * S, w = bw, h = bh, act = "ammo",
-            label = "AMMO +8     —     15 SCRAP", cost = 15},
+            label = Lang.t("shop_ammo"), cost = 15},
         {x = bx, y = y + 172 * S, w = bw, h = bh, act = "med",
-            label = "MEDKIT      —     20 SCRAP", cost = 20},
+            label = Lang.t("shop_med"), cost = 20},
         {x = bx, y = y + 232 * S, w = bw, h = bh, act = "close",
-            label = "CLOSE", cost = 0},
+            label = Lang.t("shop_close"), cost = 0},
     }
     return x, y, w, h, btns
 end
@@ -681,11 +746,11 @@ function UI.drawShop(g)
 
     love.graphics.setFont(F.big)
     love.graphics.setColor(0.95, 0.85, 0.50)
-    love.graphics.printf("TRADER", x, y + 18 * S, w, "center")
+    love.graphics.printf(Lang.t("shop_title"), x, y + 18 * S, w, "center")
 
     love.graphics.setFont(F.normal)
     love.graphics.setColor(0.90, 0.90, 0.88)
-    love.graphics.printf(string.format("YOUR SCRAP: %d", g.player.scrap),
+    love.graphics.printf(Lang.t("shop_scrap", g.player.scrap),
         x, y + 60 * S, w, "center")
 
     for _, b in ipairs(btns) do
@@ -714,8 +779,8 @@ function UI.deathLayout()
     local x = (W - bw) / 2
     local y = H * 0.62
     return {
-        {x = x, y = y, w = bw, h = bh, act = "restart", label = "RESTART"},
-        {x = x, y = y + bh + gap, w = bw, h = bh, act = "menu", label = "MENU"},
+        {x = x, y = y, w = bw, h = bh, act = "restart", label = Lang.t("death_restart")},
+        {x = x, y = y + bh + gap, w = bw, h = bh, act = "menu", label = Lang.t("death_menu")},
     }
 end
 
@@ -732,16 +797,16 @@ function UI.drawDeath(g)
 
     love.graphics.setFont(F.title)
     love.graphics.setColor(0.85, 0.25, 0.20)
-    love.graphics.printf("YOU DIED", 0, H * 0.16, W, "center")
+    love.graphics.printf(Lang.t("death_title"), 0, H * 0.16, W, "center")
 
     local st = g.deadStats or {kills = 0, scrap = 0, time = 0}
     love.graphics.setFont(F.normal)
     love.graphics.setColor(0.92, 0.90, 0.86)
-    love.graphics.printf(string.format("MUTANTS KILLED  %d", st.kills),
+    love.graphics.printf(Lang.t("death_kills", st.kills),
         0, H * 0.38, W, "center")
-    love.graphics.printf(string.format("SCRAP COLLECTED  %d", st.scrap),
+    love.graphics.printf(Lang.t("death_scrap", st.scrap),
         0, H * 0.38 + 30 * S, W, "center")
-    love.graphics.printf("TIME SURVIVED  " .. U.formatTime(st.time),
+    love.graphics.printf(Lang.t("death_time", U.formatTime(st.time)),
         0, H * 0.38 + 60 * S, W, "center")
 
     for _, b in ipairs(UI.deathLayout()) do

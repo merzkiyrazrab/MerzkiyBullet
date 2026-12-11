@@ -1,15 +1,19 @@
 -- config.lua — настройки игры и данные о версии.
+-- Разработчик: merzkiyrazrab.
 -- Настройки хранятся отдельно от сейва (settings.lua), поэтому смена
--- графики/звука не сбрасывает прогресс.
+-- графики/звука/языка не сбрасывает прогресс.
+local Lang = require("lang")
+
 local Config = {}
 
-Config.VERSION = "1.1"
-Config.BUILD = 42
+Config.VERSION = "1.2"
+Config.BUILD = 43
+Config.AUTHOR = "merzkiyrazrab"
 
 -- Откуда узнавать про обновления.
 -- UPDATE_URL — прямой текстовый файл (только http: в LÖVE нет TLS):
---   version=1.2
---   build=43
+--   version=1.3
+--   build=44
 --   note=что нового
 -- Пустая строка — проверка недоступна, останется кнопка «открыть страницу».
 Config.UPDATE_URL = ""
@@ -23,10 +27,11 @@ Config.defaults = {
     effects  = true,   -- вспышки, трассеры, кровь, взрывы
     lighting = true,   -- темнота и свет вокруг игрока
     shake    = true,   -- тряска камеры
+    lang     = "en",   -- язык интерфейса: en / ru / de
 }
 
 -- Порядок важен: так настройки пишутся в файл и рисуются в меню.
-Config.ORDER = {"sound", "volume", "graphics", "effects", "lighting", "shake"}
+Config.ORDER = {"sound", "volume", "graphics", "effects", "lighting", "shake", "lang"}
 
 local function clamp01(v)
     v = tonumber(v) or 0
@@ -45,8 +50,16 @@ local function sanitize(data)
     local s = fresh()
     if type(data) == "table" then
         for k, v in pairs(Config.defaults) do
-            if type(data[k]) == type(v) then s[k] = data[k] end
+            if k ~= "lang" and type(data[k]) == type(v) then s[k] = data[k] end
         end
+        if Lang.isCode(data.lang) then
+            s.lang = data.lang
+        else
+            -- старый settings.lua без языка — берём язык телефона
+            s.lang = Lang.detect()
+        end
+    else
+        s.lang = Lang.detect()
     end
     s.volume = clamp01(s.volume)
     return s
@@ -60,6 +73,8 @@ function Config.load()
     if chunk then
         local ok, data = pcall(chunk)
         if ok then Config.S = sanitize(data) end
+    else
+        Config.S = sanitize(nil)
     end
     return Config.S
 end
@@ -70,6 +85,8 @@ function Config.save()
         local v = Config.S[k]
         if type(v) == "boolean" then
             out[#out + 1] = string.format("  %s = %s,", k, tostring(v))
+        elseif type(v) == "string" then
+            out[#out + 1] = string.format("  %s = %q,", k, v)
         else
             out[#out + 1] = string.format("  %s = %.2f,", k, clamp01(v))
         end
@@ -92,8 +109,29 @@ function Config.adjustVolume(delta)
     return Config.S.volume
 end
 
+function Config.setLang(code)
+    if not Lang.isCode(code) then return false end
+    Config.S.lang = code
+    Config.save()
+    return true
+end
+
+function Config.cycleLang(delta)
+    local i = 1
+    for k, c in ipairs(Lang.LIST) do
+        if c == Config.S.lang then i = k end
+    end
+    i = (i - 1 + (delta or 1)) % #Lang.LIST + 1
+    Config.S.lang = Lang.LIST[i]
+    Config.save()
+    return Config.S.lang
+end
+
 function Config.reset()
+    -- язык не сбрасываем: это выбор игрока, а не игровая настройка
+    local lang = Config.S.lang
     Config.S = fresh()
+    Config.S.lang = lang
     Config.save()
     return Config.S
 end
