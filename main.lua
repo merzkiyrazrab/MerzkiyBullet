@@ -46,6 +46,8 @@ local G = {
     settingsFrom = "menu",
     update = nil,
     updatePending = false,
+    updateRemote = nil,
+    updatePoll = 0,
 }
 
 local function makeLight()
@@ -279,6 +281,7 @@ local function goMenu()
     G.joy.dx, G.joy.dy = 0, 0
     G.fireHeld = false
     G.fireId = nil
+    G.updateRemote = Update.quick()
 end
 
 -- --- меню: действия -------------------------------------------------------
@@ -369,6 +372,12 @@ local function updateAction(act)
         startUpdate()
     elseif act == "page" then
         Update.openPage()
+    elseif act == "download" then
+        Sound.play("click")
+        if Update.install() then
+            G.updatePending = false
+            G.mode = "menu"
+        end
     elseif act == "close" then
         G.updatePending = false
         G.mode = "menu"
@@ -410,6 +419,7 @@ function love.load()
     G.hasSave = hasSaveFile()
     G.mode = "menu"
     G.menuT = 0
+    G.updateRemote = Update.quick()
 end
 
 function love.update(dt)
@@ -429,6 +439,20 @@ function love.update(dt)
         G.updatePending = false
         G.update = Update.check()
         if G.update.state == "newer" then Sound.play("pickup") end
+    end
+
+    -- В меню изредка перечитываем update.json: Java-агент мог закончить
+    -- проверку уже после запуска игры.
+    if G.mode == "menu" then
+        G.updatePoll = G.updatePoll + dt
+        if G.updatePoll >= 4 then
+            G.updatePoll = 0
+            local remote = Update.quick()
+            if remote ~= G.updateRemote then
+                G.updateRemote = remote
+                if remote then Sound.play("pickup") end
+            end
+        end
     end
 
     if G.mode ~= "play" then return end

@@ -158,6 +158,14 @@ function UI.drawMenu(g, t)
     love.graphics.rectangle("fill", lx + 2 * S, H * 0.20 + F.title:getHeight() * 2.35,
         120 * S, 2 * S)
 
+    -- обновление уже известно агенту — видно ещё из меню
+    if g.updateRemote and g.updateRemote ~= "" then
+        love.graphics.setFont(F.small)
+        love.graphics.setColor(0.55, 0.88, 0.52, 0.95)
+        love.graphics.printf(Lang.t("menu_update_ready", tostring(g.updateRemote)),
+            lx + 2 * S, H * 0.20 + F.title:getHeight() * 2.62, lw, "left")
+    end
+
     for _, b in ipairs(UI.menuLayout(g.hasSave)) do
         drawButton(b)
     end
@@ -416,14 +424,20 @@ end
 function UI.updateButtons(g)
     local lay = UI.updateLayout()
     local st = g.update and g.update.state or "checking"
+    local page = (g.update and g.update.page) or Config.UPDATE_PAGE
     local list = {}
-    if st ~= "checking" then
+    if st == "newer" then
+        list[#list + 1] = {act = "download", label = Lang.t("upd_download")}
+        list[#list + 1] = {act = "close", label = Lang.t("upd_later")}
+    elseif st == "latest" then
+        list[#list + 1] = {act = "close", label = Lang.t("btn_close")}
+    elseif st ~= "checking" then
         list[#list + 1] = {act = "retry", label = Lang.t("btn_retry")}
+        if page and page ~= "" then
+            list[#list + 1] = {act = "page", label = Lang.t("btn_page")}
+        end
+        list[#list + 1] = {act = "close", label = Lang.t("btn_close")}
     end
-    if Config.UPDATE_PAGE and Config.UPDATE_PAGE ~= "" then
-        list[#list + 1] = {act = "page", label = Lang.t("btn_page")}
-    end
-    list[#list + 1] = {act = "close", label = Lang.t("btn_close")}
 
     local total = #list * lay.bw + (#list - 1) * lay.gap
     local x = lay.x + (lay.w - total) / 2
@@ -481,6 +495,8 @@ function UI.drawUpdate(g, t)
         text, col = Lang.t("upd_newer", tostring(st.remote)), {0.55, 0.90, 0.55}
     elseif st.state == "latest" then
         text, col = Lang.t("upd_latest"), {0.72, 0.90, 0.72}
+    elseif st.state == "agent" then
+        text, col = Lang.t("upd_agent"), {0.85, 0.82, 0.70}
     elseif st.state == "page" then
         text, col = Lang.t("upd_page"), {0.85, 0.82, 0.70}
     elseif st.state == "https" then
@@ -499,8 +515,14 @@ function UI.drawUpdate(g, t)
 
     love.graphics.setFont(F.small)
     love.graphics.setColor(0.58, 0.58, 0.56, 0.85)
-    love.graphics.printf(Lang.t("upd_browser_hint"),
-        lay.x, lay.y + 150 * S, lay.w, "center")
+    local hint = Lang.t("upd_hint_auto")
+    if st.state == "newer" then
+        hint = st.ready and Lang.t("upd_hint_ready") or Lang.t("upd_hint_newer")
+    elseif st.state == "agent" then
+        hint = Lang.t("upd_hint_agent")
+    end
+    love.graphics.printf(hint, lay.x + 24 * S, lay.y + 150 * S,
+        lay.w - 48 * S, "center")
 
     for _, b in ipairs(UI.updateButtons(g)) do
         local accent = {0.55, 0.72, 0.85}

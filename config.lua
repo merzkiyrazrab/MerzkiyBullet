@@ -6,19 +6,23 @@ local Lang = require("lang")
 
 local Config = {}
 
-Config.VERSION = "1.2"
-Config.BUILD = 43
+Config.VERSION = "1.3"
+Config.BUILD = 44
 Config.AUTHOR = "merzkiyrazrab"
 
--- Откуда узнавать про обновления.
--- UPDATE_URL — прямой текстовый файл (только http: в LÖVE нет TLS):
---   version=1.3
---   build=44
---   note=что нового
--- Пустая строка — проверка недоступна, останется кнопка «открыть страницу».
+-- Проверка обновлений.
+-- На Android версию узнаёт встроенный Java-агент (см. love-game-template/updater):
+-- он в фоне читает version.json по https и кладёт рядом с сейвом файл
+-- update.json: { "version", "apk", "page", "notes", "ready" }.
+-- Игра просто читает этот файл — сеть ей не нужна.
+--
+-- UPDATE_URL — запасной путь для ПК (прямой текстовый файл, только http:
+-- в LÖVE нет TLS). Пустая строка — на ПК остаётся кнопка «открыть страницу».
 Config.UPDATE_URL = ""
 -- Страница загрузки, открывается в браузере телефона.
 Config.UPDATE_PAGE = "https://github.com/merzkiyrazrab/MerzkiyBullet/releases/latest"
+-- Прямая ссылка на APK (если агент ещё не скачал файл).
+Config.UPDATE_APK = ""
 
 Config.defaults = {
     sound    = true,   -- звук вкл/выкл
